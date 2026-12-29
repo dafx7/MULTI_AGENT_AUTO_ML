@@ -2,69 +2,115 @@
 {% set data = demo.experiment.profile %}
 {% set runs = demo.experiment.history %}
 {% set best = demo.experiment.best() %}
+{% set seen = demo.observed.best %}
+{% set left = demo.experiment.runs_left %}
+{% set rejected = demo.experiment.rejected %}
 {% set direction = "higher" if demo.experiment.briefing().higher_is_better else "lower" %}
 
+{% macro number(value) %}{{ "%.3f"|format(value) }}{% endmacro %}
 {% macro settings(config) %}{% for name, value in config.params.items() %}{{ name }} = {{ value }}{{ ", " if not loop.last }}{% endfor %}{% endmacro %}
-{% macro scores(values) %}{% for name, value in values.items() %}{{ name }} {{ "%.3f"|format(value) }}{{ ", " if not loop.last }}{% endfor %}{% endmacro %}
+{% macro scores(values) %}{% for name, value in values.items() %}{{ name }} {{ number(value) }}{{ ", " if not loop.last }}{% endfor %}{% endmacro %}
 
-<section>
-  <h2>{{ task.description }}</h2>
-  <p class="facts">
-    <span>Strategy: <b>{{ demo.strategy }}</b></span>
-    <span>Metric: <b>{{ task.metric }}</b> ({{ direction }} is better)</span>
-    {% for c in task.constraints %}
-    <span>Must have: <b>{{ c.metric }}{% if "min" in c %} at least {{ c.min }}{% endif %}{% if "max" in c %} at most {{ c.max }}{% endif %}</b></span>
-    {% endfor %}
-    <span>Training data: <b>{{ data.rows }} rows, {{ data.numeric_features + data.categorical_features }} columns</b></span>
-  </p>
-</section>
-
-<div class="actions">
-  {% if demo.result %}
-  <p class="done"><b>Finished.</b> {{ demo.stopped }}.</p>
-  {% else %}
-  <button id="next" hx-post="/step" {% if auto %}disabled{% endif %}>Next step</button>
-  <button id="rest" class="quiet" hx-post="/step?auto=true" {% if auto %}disabled{% endif %}>Run to end</button>
-  {% if auto %}<span hx-post="/step?auto=true" hx-trigger="load delay:500ms"></span>{% endif %}
-  {% endif %}
-  <span>{{ runs|length }} of {{ task.budget }} runs used{% if demo.experiment.rejected %}, {{ demo.experiment.rejected }} rejected{% endif %}</span>
+<div class="title">
+  <h1>{{ task.description }}</h1>
+  <div class="actions">
+    {% if demo.result %}<p class="pill">Finished</p>
+    {% else %}
+    <button id="rest" class="light" hx-post="/step?auto=true" {% if auto %}disabled{% endif %}>Run to end</button>
+    <button id="next" hx-post="/step" {% if auto %}disabled{% endif %}>Next step</button>
+    {% endif %}
+  </div>
 </div>
+{% if auto and not demo.result %}<span class="hidden" hx-post="/step?auto=true" hx-trigger="load delay:500ms"></span>{% endif %}
 
-<div class="loop">
-  <section>
-    <h3>1. Observe</h3>
+<ul class="facts">
+  <li class="pill">Metric: <b>{{ task.metric }}</b>, {{ direction }} is better</li>
+  {% for c in task.constraints %}
+  <li class="pill">Must have: <b>{{ c.metric }}{% if "min" in c %} at least {{ c.min }}{% endif %}{% if "max" in c %} at most {{ c.max }}{% endif %}</b></li>
+  {% endfor %}
+  <li class="pill">Training data: <b>{{ data.rows }} rows, {{ data.numeric_features + data.categorical_features }} columns</b></li>
+</ul>
+
+<div class="board">
+  <section class="card observe">
+    <h2>1. Observe</h2>
+    <div class="ticket">
+      <p class="stub">{% if seen %}Run {{ seen.run }}{% endif %}</p>
+      <p class="face"><b>{{ seen.config.model if seen else "No runs yet" }}</b><span>{{ "Best run before this step" if seen else "The strategy knows only the task" }}</span></p>
+    </div>
     <dl>
-      <dt>Runs left</dt><dd>{{ demo.observed.runs_left }}</dd>
-      <dt>Best so far</dt>
-      <dd>{% if demo.observed.best %}{{ scores(demo.observed.best.validation) }}{% else %}No runs yet{% endif %}</dd>
-      {% if demo.observed.error %}<dt>Last error</dt><dd>{{ demo.observed.error }}</dd>{% endif %}
+      {% if seen %}
+      {% for name, value in seen.validation.items() %}<div class="total"><dt>{{ name }}</dt><dd>{{ number(value) }}</dd></div>{% endfor %}
+      {% for name, value in seen.config.params.items() %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      {% endif %}
+      <div><dt>Runs left before this step</dt><dd>{{ demo.observed.runs_left }}</dd></div>
     </dl>
+    {% if demo.observed.error %}<p class="note"><b>Last error:</b> {{ demo.observed.error }}</p>{% endif %}
   </section>
-  <section>
-    <h3>2. Decide</h3>
-    {% if demo.result %}<p>{{ demo.stopped }}</p>
-    {% elif demo.step %}<p>{{ demo.step.decision.reason }}</p>
-    {% else %}<p class="empty">Press Next step to see the first decision.</p>{% endif %}
+
+  <section class="card chart">
+    <h2>Score of each run</h2>
+    <div class="well">
+      <p class="headline">{% if best %}<strong>{{ number(best.validation[task.metric]) }}</strong>{% endif %}
+        <span>{% if best %}{{ task.metric }} of the best run, run {{ best.run }}{% else %}No runs yet{% endif %}</span></p>
+      {% set top = runs|map(attribute="validation")|map(attribute=task.metric)|max if runs else 0 %}
+      <ol class="bars" aria-hidden="true">{# the same numbers are in the past runs table #}
+        {% for n in range(task.budget) %}
+        {% if n < runs|length %}{% set run = runs[n] %}{% set value = run.validation[task.metric] %}
+        <li class="{{ 'best' if run.run == best.run else ('' if run.meets_constraints else 'misses') }}">
+          {% if task.budget <= 12 %}<span>{{ "%.1f"|format(value) if value >= 1 else number(value)|replace("0.", ".", 1) }}</span>{% endif %}
+          <i style="--height: {{ [value / top, 0]|max if top > 0 else 0 }}"></i>
+        </li>
+        {% else %}<li></li>{% endif %}
+        {% endfor %}
+      </ol>
+    </div>
+    <ul class="legend"><li class="purple">Best</li><li class="black">Other runs</li>{% if task.constraints %}<li class="white">Misses the must-have</li>{% endif %}</ul>
   </section>
-  <section>
-    <h3>3. Act</h3>
-    {% if demo.result %}
-      {% if demo.result.test %}
-      <p>Finish: score run {{ demo.result.best_run }} on the held-out test set.</p>
-      <p class="score">{{ scores(demo.result.test) }}</p>
-      {% else %}<p>Finish: no run succeeded, so there is nothing to test.</p>{% endif %}
+
+  <section class="card budget">
+    <h2 class="hidden">Budget</h2>
+    <div class="gauge">
+      {% set used = 100 * runs|length / task.budget %}
+      {% set gap = 2.5 if 0 < used < 100 else 0 %}
+      <svg viewBox="14 14 192 148" aria-hidden="true">
+        {% if used < 100 %}<path class="left" pathLength="100" d="M32 155A90 90 0 1 1 188 155" stroke-dasharray="{{ 100 - used - gap }} 200" stroke-dashoffset="{{ -(used + gap) }}"/>{% endif %}
+        {% if used > 0 %}<path class="used" pathLength="100" d="M32 155A90 90 0 1 1 188 155" stroke-dasharray="{{ [used - gap, 0.1]|max }} 200"/>{% endif %}
+      </svg>
+      <p><strong>{{ left }}</strong><span>runs left</span></p>
+    </div>
+    <ul class="legend"><li class="orange">{{ runs|length }} used</li><li class="yellow">{{ left }} left</li>{% if rejected %}<li class="red">{{ rejected }} rejected (free)</li>{% endif %}</ul>
+  </section>
+
+  <section class="card decide">
+    <h2>2. Decide</h2>
+    {% if demo.result %}<p class="reason">{{ demo.stopped }}</p>
+    {% elif demo.step %}<p class="reason">{{ demo.step.decision.reason }}</p>
+    {% else %}<p class="muted">Press Next step to see the first decision.</p>{% endif %}
+  </section>
+
+  <section class="card act">
+    <h2>3. Act</h2>
+    {% if demo.result and demo.result.test %}
+      <p>Score run {{ demo.result.best_run }} on the held-out test set</p>
+      <p class="score"><strong>{{ number(demo.result.test[task.metric]) }}</strong> <span>{{ task.metric }}</span></p>
+      {% for name, value in demo.result.test.items() if name != task.metric %}<p>{{ name }} {{ number(value) }}</p>{% endfor %}
+    {% elif demo.result %}
+      <p class="score"><strong>Finish</strong></p><p>No run succeeded, so there is nothing to test.</p>
     {% elif demo.step and demo.step.record %}
-      <p>Train <b>{{ demo.step.record.config.model }}</b><br>{{ settings(demo.step.record.config) }}</p>
-      <p class="score">{{ scores(demo.step.record.validation) }}</p>
+      {% set run = demo.step.record %}
+      <p>Train <b>{{ run.config.model }}</b> with {{ settings(run.config) }}</p>
+      <p class="score"><strong>{{ number(run.validation[task.metric]) }}</strong> <span>{{ task.metric }}</span>{% if run.run == best.run %} <em>New best</em>{% endif %}</p>
+      {% for name, value in run.validation.items() if name != task.metric %}<p>{{ name }} {{ number(value) }}</p>{% endfor %}
     {% elif demo.step %}
-      <p><b>Rejected, no run used.</b> {{ demo.step.error }}</p>
-    {% else %}<p class="empty">Nothing trained yet.</p>{% endif %}
+      <p class="score"><strong>Rejected</strong></p><p>{{ demo.step.error }}. No run used.</p>
+    {% else %}<p>Nothing trained yet.</p>{% endif %}
   </section>
 </div>
 
 {% if finished %}
-<section>
-  <h3>Finished experiments on this task</h3>
+<section class="card">
+  <h2>Finished experiments on this task</h2>
   <div class="scroll"><table>
     <thead><tr><th>Strategy</th><th>Best model</th><th>Validation</th><th>Test</th>{% if task.constraints %}<th>Constraints met</th>{% endif %}<th>Runs used</th></tr></thead>
     <tbody>
@@ -84,8 +130,8 @@
 {% endif %}
 
 {% if runs %}
-<section>
-  <h3>Past runs, newest first</h3>
+<section class="card">
+  <h2>Past runs, newest first</h2>
   <div class="scroll"><table>
     <thead><tr><th>Run</th><th>Model</th><th>Settings</th><th>Validation</th><th>Reason</th></tr></thead>
     <tbody>

@@ -38,3 +38,7 @@ a time or **Run to end** to let it continue by itself. It works without internet
 | Baseline: random search | `framework/strategy.py` | Working |
 
 Libraries: NumPy, pandas, scikit-learn, FastAPI, HTMX. Data credits are in [data/README.md](data/README.md).
+
+The demo page's look is adapted from
+[Dashboard for Personal Finance Management](https://dribbble.com/shots/26389106-Dashboard-for-Personal-Finance-Management)
+by Outcrowd. Its font is [Inter](https://rsms.me/inter/), under the license in `web/static/inter-LICENSE.txt`.
