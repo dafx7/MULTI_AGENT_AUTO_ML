@@ -73,7 +73,7 @@ def complete(config: dict, problem: str, allowed: list) -> dict:
             raise ValueError(f"'{model}' has no setting '{key}'. Choose from {sorted(legal)}")
         if isinstance(value, bool) or value not in legal[key]:
             raise ValueError(f"{key}={value!r} is not allowed. Choose from {legal[key]}")
-        params[key] = value
+        params[key] = legal[key][legal[key].index(value)]  # 4.0 equals 4, but scikit-learn wants our 4
     return {"model": model, "params": params}
 
 
