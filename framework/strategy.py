@@ -15,6 +15,10 @@ class Decision:
     reason: str = ""
 
 
+class StrategyError(RuntimeError):
+    """A strategy cannot continue, for example because its LLM is unreachable. There is no score then."""
+
+
 class Strategy:
     """Every version (classical, LLM-only, agentic) implements this one method.
 
@@ -22,6 +26,10 @@ class Strategy:
     error. It never touches the data or the test set.
     """
     name = "strategy"
+    plan: list[Decision] | None = None  # only for strategies that decide everything upfront
+
+    def log(self, event: str, **fields):
+        """Write to the experiment's log. Does nothing outside an experiment."""
 
     def decide(self, briefing: dict, history: list[dict], last_error: str | None) -> Decision:
         raise NotImplementedError
@@ -51,8 +59,13 @@ class Step:
 def steps(strategy: Strategy, experiment: Experiment, max_rejected: int = 20):
     """The loop, one Step at a time. The caller calls experiment.finish() when it ends."""
     briefing, error = experiment.briefing(), None
+    strategy.log = experiment.log
     while experiment.runs_left > 0 and experiment.rejected < max_rejected:
-        decision = strategy.decide(briefing, [dict(r) for r in experiment.history], error)  # observe + decide
+        try:
+            decision = strategy.decide(briefing, [dict(r) for r in experiment.history], error)  # observe + decide
+        except StrategyError as problem:
+            experiment.log("failed", error=str(problem))
+            raise
         if decision.action == "finish":
             yield Step(decision)
             return

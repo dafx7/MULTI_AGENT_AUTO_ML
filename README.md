@@ -8,7 +8,7 @@ New here, or an AI agent picking this up? Read [AGENTS.md](AGENTS.md) for the fu
 
 ## Run it
 
-Python 3.10 or newer. No API key is needed yet.
+Python 3.10 or newer. Only the LLM versions need an API key.
 
 ```
 pip install -r requirements.txt
@@ -17,7 +17,27 @@ python run.py tasks/diabetes_progression.json --strategy random --seed 1
 python -m unittest discover tests
 ```
 
-Each run prints its decisions and writes a full log to `runs/`.
+Each experiment prints its decisions and writes a full log to a new file in `runs/`.
+
+## Use an LLM
+
+Copy `example.env` to `.env`, put your API key in it, and load it in every new terminal. `.env` is ignored by
+Git; never commit a key.
+
+```
+cp example.env .env
+set -a; source .env; set +a
+```
+
+On Windows PowerShell, use `$env:LLM_API_KEY = "your-key"` instead. Then:
+
+```
+python llm/llm_app.py tasks/wine_type.json --prompt basic
+python run.py tasks/wine_type.json --strategy llm_guided
+```
+
+The first command only prints the LLM's plan. The second also trains it. Any API that follows the OpenAI chat
+format works: change `LLM_BASE_URL` and `LLM_MODEL`. Never compare results that came from different models.
 
 ## Show it in a browser
 
@@ -26,14 +46,14 @@ python -m uvicorn web.app:app
 ```
 
 Open http://localhost:8000, pick a task and a strategy, then press **Next step** to go through one decision at
-a time or **Run to end** to let it continue by itself. It works without internet.
+a time or **Run to end** to let it continue by itself. Only the LLM strategies need internet.
 
 ## The implementations
 
 | Version | Where | Status |
 | --- | --- | --- |
 | A. Classical agent: fixed rules, no LLM | `agent/agent.py` | Working |
-| B. LLM-only: plans every run upfront, never sees a score | `llm/llm_app.py` | Not built yet |
+| B. LLM-only: plans every run upfront, never sees a score | `llm/llm_app.py` | Working, with two prompts |
 | C. Agentic AI: reads each score, then decides the next run | `agentic_ai/agentic_app.py` | Not built yet |
 | Baseline: random search | `framework/strategy.py` | Working |
 

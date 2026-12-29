@@ -2,15 +2,27 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 from pathlib import Path
 
 from agent.agent import ClassicalAgent
-from framework import Experiment, Task, run_strategy
+from framework import Experiment, StrategyError, Task, run_strategy
 from framework.strategy import RandomSearch
+from llm.llm_app import LLMOnly
 
-# Add the LLM-only and agentic versions here once they exist.
-STRATEGIES = {"classical": lambda seed: ClassicalAgent(), "random": lambda seed: RandomSearch(seed)}
-ROOT = Path(__file__).resolve().parent
+# Add the agentic version here once it exists.
+STRATEGIES = {
+    "classical": lambda seed: ClassicalAgent(),
+    "llm_basic": lambda seed: LLMOnly("basic"),
+    "llm_guided": lambda seed: LLMOnly("guided"),
+    "random": lambda seed: RandomSearch(seed),
+}
+RUNS = Path(__file__).resolve().parent / "runs"
+
+
+def log_path(task: str, strategy: str, seed: int) -> Path:
+    """A new file every time: LLM answers differ, so an old log cannot be recreated."""
+    return RUNS / f"{task}-{strategy}-seed{seed}-{datetime.now():%Y%m%d-%H%M%S}.jsonl"
 
 
 def main(argv=None):
@@ -21,14 +33,19 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     task = Task.load(args.task)
-    log = ROOT / "runs" / f"{task.name}-{args.strategy}-seed{args.seed}.jsonl"
+    log = log_path(task.name, args.strategy, args.seed)
     experiment = Experiment(task, seed=args.seed, log_path=log)
     print(f"{task.name}: {task.description}\nData: {experiment.profile}\n")
-    result = run_strategy(STRATEGIES[args.strategy](args.seed), experiment, verbose=True)
+    try:
+        result = run_strategy(STRATEGIES[args.strategy](args.seed), experiment, verbose=True)
+    except StrategyError as problem:
+        raise SystemExit(f"Stopped without a score: {problem}\nLog: {log}")
     print(f"\nBest run: {result['best_run']} of {result['runs_used']}  {result['config']}")
-    print(f"Validation: {result['validation']}\nHeld-out test: {result['test']}")
-    if task.constraints:
-        print(f"Constraints met in validation: {result['meets_constraints']}")
+    print(f"Rejected configurations: {result['rejected']}")
+    if result["test"]:
+        print(f"Validation: {result['validation']}\nHeld-out test: {result['test']}")
+        if task.constraints:
+            print(f"Constraints met in validation: {result['meets_constraints']}")
     print(f"Log: {log}")
     return result
 

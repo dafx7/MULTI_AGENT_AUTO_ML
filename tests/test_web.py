@@ -1,25 +1,36 @@
 """Run with:  python -m unittest discover tests"""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi import HTTPException
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import run  # noqa: E402
 from framework import Experiment, Task, run_strategy  # noqa: E402
 from run import STRATEGIES  # noqa: E402
 from web import app as web  # noqa: E402
 
 
+OFFLINE = ("classical", "random")  # test_llm.py covers the LLM strategies with a fake LLM
+
+
 class WebTests(unittest.TestCase):
     def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        runs = patch.object(run, "RUNS", Path(folder.name))
+        runs.start()
+        self.addCleanup(runs.stop)
         web.current = None
         web.finished.clear()
 
     def test_clicking_through_gives_the_same_result_as_run_py(self):
-        for strategy in STRATEGIES:
+        for strategy in OFFLINE:
             expected = run_strategy(STRATEGIES[strategy](0), Experiment(Task.load(ROOT / "tasks/wine_type.json")))
             html = web.start("wine_type", strategy).body.decode()
             clicks = 0
@@ -31,7 +42,7 @@ class WebTests(unittest.TestCase):
             self.assertIn("held-out test", html)
             self.assertEqual(web.current.result, expected)
             web.step()  # a late click must not finish twice
-        self.assertEqual(len(web.finished), len(STRATEGIES))
+        self.assertEqual(len(web.finished), len(OFFLINE))
 
     def test_bad_requests_are_refused(self):
         with self.assertRaises(HTTPException):

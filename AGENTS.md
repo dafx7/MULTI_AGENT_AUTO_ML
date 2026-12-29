@@ -38,31 +38,39 @@ task file (JSON) -> Experiment (the environment) <-> Strategy (A, B, C or random
 | `framework/experiment.py` | Trains, scores, enforces the budget, logs, ranks runs |
 | `framework/strategy.py` | The `Strategy` interface, the main loop, and the random baseline |
 | `agent/agent.py` | Version A: six rules |
+| `llm/client.py` | The LLM client that B and C share; environment variables choose the API and model |
+| `llm/llm_app.py` | Version B: one LLM call writes the whole plan, with a `basic` or `guided` prompt |
 | `run.py` | Command line entry point; new strategies are registered here |
 |`web/`|The demo page (FastAPI and HTMX): one strategy on one task, step by step|
 | `tests/` | `python -m unittest discover tests` |
 
 To add a strategy, subclass `Strategy` and implement `decide(briefing, history, last_error)`. Return
 `Decision("train", config, reason)` or `Decision("finish")`, then register it in `run.py`. A config looks like
-`{"model": "random_forest", "params": {"max_depth": 8}}`; missing settings get defaults.
+`{"model": "random_forest", "params": {"max_depth": 8}}`; missing settings get defaults. If the strategy cannot
+continue, raise `StrategyError`: the experiment then stops without a score. Never fall back to another strategy.
 
 ## Rules that keep the comparison fair
 
 1. Every version uses the same task file, seed, search space and run budget.
 2. Strategies see only the briefing, past runs and their last error. Never give them the data or test set.
 3. The best run is chosen by cross-validation. The test set is scored once, in `finish()`.
-4. Illegal or repeated configurations are rejected and counted, but cost no training run.
+4. Illegal or repeated configurations are rejected and counted, but cost no training run. B still loses them: it
+   gets no second LLM call and no spare configurations, because it may not react to its environment.
 5. No rule or prompt may mention a specific dataset. Problem details belong in the task file.
 6. B and C must use the same LLM. API keys go in environment variables, never in the repo, which is public.
 
 ## Status
 
-Working: the framework, the classical agent, random search, four sample tasks (two classification tasks on
-the student data, one three-class task, one regression task), the web demo page, and the tests.
+Working: the framework, the classical agent, version B, random search, four sample tasks (two classification
+tasks on the student data, one three-class task, one regression task), the web demo page, and the tests. The
+tests use a fake LLM; the `basic` prompt has also returned a valid plan from the real one.
 
-Not built: `llm/llm_app.py` (B), `agentic_ai/agentic_app.py` (C), the feedback audit, the script that builds
-the comparison table, the report and the video. The web page picks up new strategies from `run.py`. Replaying a
+Not built: `agentic_ai/agentic_app.py` (C), the feedback audit, the script that builds the comparison table, the
+report and the video. The web page picks up new strategies from `run.py`. Replaying a
 saved experiment there is planned together with version C, in case the LLM is unreachable during a demo.
+
+Fix before C: a legal configuration that fails during training (for example metric `f1` on a three-class task)
+is not counted as rejected, so a strategy that keeps repeating it would never stop.
 
 Known issue: across 3 seeds per task, the classical agent and random search score close together. The sample
 tasks may be too easy, or the budget of 10 too generous, for strategies to stand apart. Harder tasks or
@@ -84,14 +92,14 @@ short search we found no reusable tabular AutoML framework that combines them. D
 ## Open decisions
 
 - Confirm the feedback audit as the novelty.
-- Choose the LLM shared by B and C, and who supplies the key.
+- Who supplies the LLM key for the final results. B and C use `deepseek-v4.1-flash` on OpenCode Go by default.
 - Deadline and group size (4 or 5).
 
 ## Next steps
 
-1. Version B with two prompts, then version C, both behind one small LLM client.
+1. Version C, using the client in `llm/client.py`.
 2. The feedback audit: change what `history` shows the agent, not the agent itself.
-3. Harder tasks, repeated runs (about 5 per LLM version), and the comparison table.
+3. Harder tasks, every version on seeds 0 to 4, and the comparison table with averages and spread.
 
 ## Agent skills
 

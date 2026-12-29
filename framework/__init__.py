@@ -5,6 +5,6 @@ The Experiment runs them, enforces the budget and keeps the log.
 """
 from .task import Task
 from .experiment import Experiment, BudgetError
-from .strategy import Decision, Strategy, run_strategy
+from .strategy import Decision, Strategy, StrategyError, run_strategy
 
-__all__ = ["Task", "Experiment", "BudgetError", "Decision", "Strategy", "run_strategy"]
+__all__ = ["Task", "Experiment", "BudgetError", "Decision", "Strategy", "StrategyError", "run_strategy"]

@@ -32,7 +32,7 @@ class Experiment:
         if self._log_path:
             self._log_path.parent.mkdir(parents=True, exist_ok=True)
             self._log_path.write_text("", encoding="utf-8")
-        self._log("start", task=task.name, seed=seed, budget=task.budget, profile=self.profile)
+        self.log("start", task=task.name, seed=seed, budget=task.budget, profile=self.profile)
 
     # ---- what a strategy can observe -------------------------------------------------
     @property
@@ -60,7 +60,7 @@ class Experiment:
                 raise ValueError("This configuration was already trained")
         except ValueError as error:
             self.rejected += 1
-            self._log("rejected", config=config, error=str(error), reason=reason)
+            self.log("rejected", config=config, error=str(error), reason=reason)
             raise
         t = self.task
         folds = RepeatedStratifiedKFold if t.problem == "classification" else RepeatedKFold
@@ -82,7 +82,7 @@ class Experiment:
         }
         record["meets_constraints"] = self.violation(record) == 0
         self.history.append(record)
-        self._log("run", **record)
+        self.log("run", **record)
         return record
 
     def finish(self) -> dict:
@@ -105,7 +105,7 @@ class Experiment:
                     scorer, sign = metric_info(self.task.problem, m)
                     value = get_scorer(scorer)(model, self._X_test, self._y_test)
                     result["test"][m] = round(float(value) * sign, 4)
-        self._log("finish", **result)
+        self.log("finish", **result)
         return result
 
     # ---- ranking ---------------------------------------------------------------------
@@ -124,7 +124,7 @@ class Experiment:
         """Runs that meet the constraints win. Otherwise the closest one does."""
         return max(self.history, key=lambda r: (-self.violation(r), self.score(r)), default=None)
 
-    def _log(self, event, **fields):
+    def log(self, event, **fields):
         if self._log_path:
             row = {"event": event, "time": datetime.now(timezone.utc).isoformat(timespec="seconds"), **fields}
             with self._log_path.open("a", encoding="utf-8") as f:
