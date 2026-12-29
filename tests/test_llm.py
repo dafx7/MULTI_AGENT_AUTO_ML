@@ -112,6 +112,31 @@ class DemoPageTests(unittest.TestCase):
         self.assertIn("The plan is finished", web.step().body.decode())
         self.assertEqual(web.current.result["runs_used"], 1)
 
+    def test_start_and_reload_work_while_the_llm_is_thinking(self):
+        asked, answer = threading.Event(), threading.Event()
+
+        class SlowLLM(FakeLLM):
+            def ask(self, messages):
+                asked.set()
+                answer.wait(10)
+                return self.answer
+
+        with patch.dict(run.STRATEGIES, llm_basic=lambda seed: LLMOnly("basic", SlowLLM(plan(LINEAR)))):
+            web.start("wine_type", "llm_basic")
+        old_step = threading.Thread(target=web.step)
+        old_step.start()
+        self.assertTrue(asked.wait(10))
+        impatient_user = threading.Thread(target=lambda: (web.page(), web.start("wine_type", "classical")))
+        impatient_user.start()
+        impatient_user.join(5)
+        stuck = impatient_user.is_alive()
+        answer.set()
+        old_step.join()
+        impatient_user.join()
+        self.assertFalse(stuck)
+        # The late answer belongs to the old experiment and must not touch the new one.
+        self.assertEqual((web.current.strategy, web.current.experiment.history), ("classical", []))
+
     def test_llm_failure_never_looks_like_a_finish(self):
         self.start("no plan here")
         for _ in range(2):

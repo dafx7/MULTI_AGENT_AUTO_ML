@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
 </head>
-<body hx-indicator="#busy"
+<body hx-indicator="#busy, .actions, .decide"
       hx-on::before-request="document.getElementById('problem').textContent = ''"
       hx-on::response-error="document.getElementById('problem').textContent = 'That step failed. See the terminal for the reason, then press Start again.'"
       hx-on::send-error="document.getElementById('problem').textContent = 'The server is not answering. Restart it, then reload this page.'">
@@ -30,7 +30,7 @@
   </form>
   <p id="problem" role="alert"></p>
   <main id="experiment" hx-target="this" hx-sync="this:drop">
-    {% if demo %}{% include "experiment.html" %}
+    {% if demo %}{{ demo.html|safe }}
     {% else %}<h1>Choose a strategy and a task, then press Start.</h1>{% endif %}
   </main>
 </body>

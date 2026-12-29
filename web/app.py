@@ -32,6 +32,8 @@ class Demo:
         self.task, self.strategy = task, strategy
         self.experiment = Experiment(Task.load(task_files()[task]), seed=SEED,
                                      log_path=log_path(task, strategy, SEED))
+        self.lock = Lock()    # one step at a time; a new experiment never waits for an old one
+        self.html = ""        # what the page shows, so a reload does not wait for a slow step
         self._decider = STRATEGIES[strategy](SEED)
         self._steps = steps(self._decider, self.experiment)
         self.step = None      # the latest step
@@ -71,23 +73,22 @@ class Demo:
 # shortcut: one experiment in memory, shared by every browser tab; add sessions if several people use it at once
 current: Demo | None = None
 finished: dict[tuple[str, str], Demo] = {}
-lock = Lock()
 
 
 def task_files() -> dict[str, Path]:
     return {path.stem: path for path in sorted((HERE.parent / "tasks").glob("*.json"))}
 
 
-def render(template: str, auto: bool = False) -> HTMLResponse:
-    same_task = [demo for demo in finished.values() if current and demo.task == current.task]
-    return HTMLResponse(templates.get_template(template).render(
-        demo=current, finished=same_task, auto=auto, tasks=task_files(), strategies=STRATEGIES))
+def show(demo: Demo, auto: bool = False) -> HTMLResponse:
+    same_task = [other for other in list(finished.values()) if other.task == demo.task]
+    demo.html = templates.get_template("experiment.html").render(demo=demo, finished=same_task, auto=auto)
+    return HTMLResponse(demo.html)
 
 
 @app.get("/")
 def page():
-    with lock:
-        return render("page.html")
+    return HTMLResponse(templates.get_template("page.html").render(
+        demo=current, tasks=task_files(), strategies=STRATEGIES))
 
 
 @app.post("/start")
@@ -95,18 +96,20 @@ def start(task: str = Form(), strategy: str = Form()):
     global current
     if task not in task_files() or strategy not in STRATEGIES:
         raise HTTPException(404, "Unknown task or strategy")
-    with lock:
-        current = Demo(task, strategy)
-        return render("experiment.html")
+    demo = Demo(task, strategy)
+    response = show(demo)
+    current = demo
+    return response
 
 
 @app.post("/step")
 def step(auto: bool = False):
     """One step. With auto, the returned HTML asks for the next step by itself."""
-    with lock:
-        if current is None:
-            raise HTTPException(409, "Start an experiment first")
-        current.advance()
-        if current.result:
-            finished[current.task, current.strategy] = current
-        return render("experiment.html", auto)
+    demo = current  # stays the same during a slow step, even if someone starts a new experiment
+    if demo is None:
+        raise HTTPException(409, "Start an experiment first")
+    with demo.lock:
+        demo.advance()
+        if demo.result:
+            finished[demo.task, demo.strategy] = demo
+        return show(demo, auto)

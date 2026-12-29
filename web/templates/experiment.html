@@ -100,6 +100,7 @@
     {% elif demo.result %}<p class="reason">{{ demo.stopped }}</p>
     {% elif demo.step %}<p class="reason">{{ demo.step.decision.reason }}</p>
     {% else %}<p class="muted">Press Next step to see the first decision.</p>{% endif %}
+    <p class="waiting" role="status">Still working. An LLM can take up to a minute to answer.</p>
   </section>
 
   <section class="card act">
