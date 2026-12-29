@@ -12,6 +12,14 @@ _Avoid_: Problem file, dataset
 The thing that decides which configuration to try next: the classical agent, the LLM-only version, the agentic AI, or random search.
 _Avoid_: Agent (random search and the LLM-only version are not agents), model
 
+**LLM-only version**:
+The **Strategy** where an LLM answers once from the **Task** alone. It uses no tools, takes no actions and never learns what its answer led to.
+_Avoid_: LLM agent, chatbot
+
+**Agentic AI**:
+The **Strategy** where an LLM repeatedly observes past **Runs**, decides what to do next and acts by using a tool.
+_Avoid_: LLM-only with a loop
+
 **Run**:
 Training and scoring one configuration, which uses one unit of **Budget**.
 _Avoid_: Trial, experiment, attempt
