@@ -7,11 +7,21 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
+  <script>
+    let retry;
+    const say = text => document.getElementById("problem").textContent = text;
+    // The server may have done the step before the connection broke, so ask what the page should show.
+    function reconnect() {
+      say("The connection was interrupted. Trying again. If this message stays, restart the server.");
+      clearTimeout(retry);
+      retry = setTimeout(() => htmx.ajax("GET", "/progress?now=true", "#experiment"), 1000);
+    }
+  </script>
 </head>
-<body hx-indicator="#busy, .actions, .decide"
-      hx-on::before-request="document.getElementById('problem').textContent = ''"
-      hx-on::response-error="document.getElementById('problem').textContent = 'That step failed. See the terminal for the reason, then press Start again.'"
-      hx-on::send-error="document.getElementById('problem').textContent = 'The server is not answering. Restart it, then reload this page.'">
+<body hx-indicator="#busy"
+      hx-on::before-request="say('')"
+      hx-on::response-error="say('That step failed. See the terminal for the reason, then press Start again.')"
+      hx-on::send-error="reconnect()">
   <form class="topbar" hx-post="/start" hx-target="#experiment" hx-sync="#experiment:replace">
     <p class="brand">Multi-Agent AutoML</p>
     <fieldset>

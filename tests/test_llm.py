@@ -88,6 +88,13 @@ class LLMOnlyTests(unittest.TestCase):
         self.assertEqual((result["runs_used"], result["rejected"]), (0, 1))
 
 
+def click(**options):
+    """Press a step button and wait until the step is done."""
+    web.step(**options)
+    web.current.worker.join()
+    return web.current.html
+
+
 class DemoPageTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -104,15 +111,15 @@ class DemoPageTests(unittest.TestCase):
 
     def test_plan_is_shown_and_llm_text_is_escaped(self):
         self.start(plan({**LINEAR, "reason": "<script>x</script>"}, ILLEGAL, "knn"))
-        html = web.step().body.decode()
+        html = click()
         self.assertIn("1. The plan", html)
         self.assertNotIn("<script>x", html)
-        self.assertIn("this run is lost", web.step().body.decode())
-        web.step()
-        self.assertIn("The plan is finished", web.step().body.decode())
+        self.assertIn("this run is lost", click())
+        click()
+        self.assertIn("The plan is finished", click())
         self.assertEqual(web.current.result["runs_used"], 1)
 
-    def test_start_and_reload_work_while_the_llm_is_thinking(self):
+    def test_page_keeps_working_while_the_llm_is_thinking(self):
         asked, answer = threading.Event(), threading.Event()
 
         class SlowLLM(FakeLLM):
@@ -121,26 +128,36 @@ class DemoPageTests(unittest.TestCase):
                 answer.wait(10)
                 return self.answer
 
-        with patch.dict(run.STRATEGIES, llm_basic=lambda seed: LLMOnly("basic", SlowLLM(plan(LINEAR)))):
+        slow = SlowLLM(plan(LINEAR, KNN))
+        with patch.dict(run.STRATEGIES, llm_basic=lambda seed: LLMOnly("basic", slow)), \
+                patch.object(web, "QUICK", 0.05):
             web.start("wine_type", "llm_basic")
-        old_step = threading.Thread(target=web.step)
-        old_step.start()
-        self.assertTrue(asked.wait(10))
-        impatient_user = threading.Thread(target=lambda: (web.page(), web.start("wine_type", "classical")))
-        impatient_user.start()
-        impatient_user.join(5)
-        stuck = impatient_user.is_alive()
-        answer.set()
-        old_step.join()
-        impatient_user.join()
-        self.assertFalse(stuck)
+            old = web.current
+            # A second click must not add a step.
+            for response in (web.step(), web.step(), web.page(), web.progress(now=True)):
+                self.assertIn("Still working", response.body.decode())
+            self.assertTrue(asked.wait(10))
+            self.assertEqual(web.progress().status_code, 204)
+            web.start("wine_type", "classical")
+            answer.set()
+            old.worker.join()
         # The late answer belongs to the old experiment and must not touch the new one.
         self.assertEqual((web.current.strategy, web.current.experiment.history), ("classical", []))
+        self.assertEqual((len(old.experiment.history), old.working), (1, False))
+        self.assertNotIn("Still working", old.html)
+
+    def test_unexpected_error_is_shown(self):
+        self.start(None)  # the fake LLM breaks its promise to return text
+        with self.assertLogs("uvicorn.error"):
+            html = click()
+        self.assertIn("Unexpected error", html)
+        self.assertNotIn("Still working", html)
+        self.assertIsNone(web.current.result)
 
     def test_llm_failure_never_looks_like_a_finish(self):
         self.start("no plan here")
         for _ in range(2):
-            html = web.step(auto=True).body.decode()
+            html = click(auto=True)
             self.assertIn("Stopped without a score", html)
             self.assertNotIn("auto=true", html)
         self.assertEqual((web.current.result, web.finished), (None, {}))

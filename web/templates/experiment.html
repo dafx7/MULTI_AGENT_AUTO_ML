@@ -17,12 +17,15 @@
     {% if demo.result %}<p class="pill">Finished</p>
     {% elif demo.failed %}<p class="pill">Stopped</p>
     {% else %}
-    <button id="rest" class="light" hx-post="/step?auto=true" {% if auto %}disabled{% endif %}>Run to end</button>
-    <button id="next" hx-post="/step" {% if auto %}disabled{% endif %}>Next step</button>
+    {% set off = "disabled" if demo.auto else ('aria-disabled="true"'|safe if demo.working) %}
+    <button id="rest" class="light" hx-post="/step?auto=true" {{ off }}>Run to end</button>
+    <button id="next" hx-post="/step" {{ off }}>Next step</button>
     {% endif %}
   </div>
 </div>
-{% if auto and not demo.result and not demo.failed %}<span class="hidden" hx-post="/step?auto=true" hx-trigger="load delay:500ms"></span>{% endif %}
+{# "every" also tries again after a dropped connection #}
+{% if demo.working %}<span class="hidden" hx-get="/progress" hx-trigger="every 1s" hx-indicator="this"></span>
+{% elif demo.auto and not demo.result and not demo.failed %}<span class="hidden" hx-post="/step?auto=true" hx-trigger="every 500ms"></span>{% endif %}
 
 <ul class="facts">
   <li class="pill">Metric: <b>{{ task.metric }}</b>, {{ direction }} is better</li>
@@ -100,7 +103,7 @@
     {% elif demo.result %}<p class="reason">{{ demo.stopped }}</p>
     {% elif demo.step %}<p class="reason">{{ demo.step.decision.reason }}</p>
     {% else %}<p class="muted">Press Next step to see the first decision.</p>{% endif %}
-    <p class="waiting" role="status">Still working. An LLM can take up to a minute to answer.</p>
+    {% if demo.working %}<p class="waiting" role="status">Still working. An LLM can take up to a minute to answer.</p>{% endif %}
   </section>
 
   <section class="card act">

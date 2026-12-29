@@ -19,6 +19,13 @@ from web import app as web  # noqa: E402
 OFFLINE = ("classical", "random")  # test_llm.py covers the LLM strategies with a fake LLM
 
 
+def click(**options):
+    """Press a step button and wait until the step is done."""
+    web.step(**options)
+    web.current.worker.join()
+    return web.current.html
+
+
 class WebTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -36,17 +43,18 @@ class WebTests(unittest.TestCase):
             clicks = 0
             while web.current.result is None:
                 self.assertNotIn("held-out test", html)
-                html = web.step().body.decode()
+                html = click()
                 clicks += 1
                 self.assertLess(clicks, 40)
             self.assertIn("held-out test", html)
             self.assertEqual(web.current.result, expected)
-            web.step()  # a late click must not finish twice
+            click()  # a late click must not finish twice
         self.assertEqual(len(web.finished), len(OFFLINE))
 
     def test_bad_requests_are_refused(self):
-        with self.assertRaises(HTTPException):
-            web.step()
+        for request in (web.step, web.progress):
+            with self.assertRaises(HTTPException):
+                request()
         for task, strategy in (("../data/x", "classical"), ("wine_type", "gpt")):
             with self.assertRaises(HTTPException):
                 web.start(task, strategy)

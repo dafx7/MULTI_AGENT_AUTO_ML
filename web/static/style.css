@@ -46,7 +46,7 @@ button, select, .pill, .choice span {
 }
 button { color: #fff; background: var(--text); cursor: pointer; }
 button.light, .pill { color: var(--text); background: var(--card); }
-button:disabled { opacity: 0.45; cursor: default; }
+button:disabled, button[aria-disabled] { opacity: 0.45; cursor: default; }
 select, .choice span { color: var(--text); background: var(--canvas); cursor: pointer; }
 select { max-width: 100%; }
 .choice input { position: absolute; opacity: 0; }
@@ -133,10 +133,7 @@ dt { color: var(--muted); }
 
 .decide .reason { margin-top: 1rem; font-size: 1.625rem; font-weight: 400; line-height: 1.25; letter-spacing: -0.02em; }
 .decide .muted { margin-top: 1rem; }
-.waiting { display: none; margin-top: 1rem; color: var(--purple); font-size: 1.25rem; font-weight: 600; }
-.decide.htmx-request .waiting { display: block; animation: appear 0s 1s both; } /* only when a step is slow */
-.actions.htmx-request button { opacity: 0.45; cursor: progress; }
-@keyframes appear { from { visibility: hidden; } to { visibility: visible; } }
+.waiting { margin-top: 1rem; color: var(--purple); font-size: 1.25rem; font-weight: 600; }
 .act { color: #fff; background: var(--purple); }
 .act h2 { margin-bottom: 0.5rem; }
 .score { margin: 0.75rem 0 0.5rem; }
