@@ -1,0 +1,12 @@
+{
+  "name": "student_risk",
+  "description": "Find the students who are likely to fail the course, before any grades are known.",
+  "data": "../data/student-por.csv",
+  "separator": ";",
+  "problem": "classification",
+  "target": "G3",
+  "target_rule": {"op": "<", "value": 10},
+  "drop": ["G1", "G2"],
+  "metric": "f1_macro",
+  "cv_repeats": 3
+}

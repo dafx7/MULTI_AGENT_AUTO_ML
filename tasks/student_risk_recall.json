@@ -1,0 +1,13 @@
+{
+  "name": "student_risk_recall",
+  "description": "Catch at least 75% of the students who will fail, with as few false alarms as possible.",
+  "data": "../data/student-por.csv",
+  "separator": ";",
+  "problem": "classification",
+  "target": "G3",
+  "target_rule": {"op": "<", "value": 10},
+  "drop": ["G1", "G2"],
+  "metric": "precision",
+  "constraints": [{"metric": "recall", "min": 0.75}],
+  "cv_repeats": 3
+}

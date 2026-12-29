@@ -1,0 +1,8 @@
+{
+  "name": "wine_type",
+  "description": "Identify which of three growers a wine came from, using only models that are easy to explain.",
+  "data": "sklearn:wine",
+  "problem": "classification",
+  "metric": "f1_macro",
+  "allowed_models": ["linear", "decision_tree"]
+}

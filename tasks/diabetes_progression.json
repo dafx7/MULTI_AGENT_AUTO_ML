@@ -1,0 +1,7 @@
+{
+  "name": "diabetes_progression",
+  "description": "Predict how far diabetes has progressed after one year.",
+  "data": "sklearn:diabetes",
+  "problem": "regression",
+  "metric": "rmse"
+}
