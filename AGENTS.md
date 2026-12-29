@@ -39,6 +39,7 @@ task file (JSON) -> Experiment (the environment) <-> Strategy (A, B, C or random
 | `framework/strategy.py` | The `Strategy` interface, the main loop, and the random baseline |
 | `agent/agent.py` | Version A: six rules |
 | `run.py` | Command line entry point; new strategies are registered here |
+|`web/`|The demo page (FastAPI and HTMX): one strategy on one task, step by step|
 | `tests/` | `python -m unittest discover tests` |
 
 To add a strategy, subclass `Strategy` and implement `decide(briefing, history, last_error)`. Return
@@ -57,10 +58,11 @@ To add a strategy, subclass `Strategy` and implement `decide(briefing, history, 
 ## Status
 
 Working: the framework, the classical agent, random search, four sample tasks (two classification tasks on
-the student data, one three-class task, one regression task), and the tests.
+the student data, one three-class task, one regression task), the web demo page, and the tests.
 
 Not built: `llm/llm_app.py` (B), `agentic_ai/agentic_app.py` (C), the feedback audit, the script that builds
-the comparison table, the report and the video.
+the comparison table, the report and the video. The web page picks up new strategies from `run.py`. Replaying a
+saved experiment there is planned together with version C, in case the LLM is unreachable during a demo.
 
 Known issue: across 3 seeds per task, the classical agent and random search score close together. The sample
 tasks may be too easy, or the budget of 10 too generous, for strategies to stand apart. Harder tasks or

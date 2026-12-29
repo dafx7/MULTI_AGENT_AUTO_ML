@@ -40,20 +40,34 @@ class RandomSearch(Strategy):
         return Decision("train", {"model": model, "params": params}, "random pick")
 
 
-def run_strategy(strategy: Strategy, experiment: Experiment, max_rejected: int = 20, verbose=False) -> dict:
+@dataclass
+class Step:
+    """One turn of the loop: what was decided, and the run or the error it led to."""
+    decision: Decision
+    record: dict | None = None
+    error: str | None = None
+
+
+def steps(strategy: Strategy, experiment: Experiment, max_rejected: int = 20):
+    """The loop, one Step at a time. The caller calls experiment.finish() when it ends."""
     briefing, error = experiment.briefing(), None
     while experiment.runs_left > 0 and experiment.rejected < max_rejected:
         decision = strategy.decide(briefing, [dict(r) for r in experiment.history], error)  # observe + decide
         if decision.action == "finish":
-            break
+            yield Step(decision)
+            return
         if decision.action != "train":
             raise ValueError(f"Unknown action '{decision.action}'")
         try:
             record, error = experiment.train(decision.config, decision.reason), None        # act
         except ValueError as problem:
-            error = str(problem)
-            continue
-        if verbose:
-            print(f"  run {record['run']:>2}  {record['validation']}  {record['config']}\n"
-                  f"          why: {decision.reason}")
+            record, error = None, str(problem)
+        yield Step(decision, record, error)
+
+
+def run_strategy(strategy: Strategy, experiment: Experiment, max_rejected: int = 20, verbose=False) -> dict:
+    for step in steps(strategy, experiment, max_rejected):
+        if verbose and step.record:
+            print(f"  run {step.record['run']:>2}  {step.record['validation']}  {step.record['config']}\n"
+                  f"          why: {step.decision.reason}")
     return experiment.finish()

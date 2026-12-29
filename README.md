@@ -19,6 +19,15 @@ python -m unittest discover tests
 
 Each run prints its decisions and writes a full log to `runs/`.
 
+## Show it in a browser
+
+```
+python -m uvicorn web.app:app
+```
+
+Open http://localhost:8000, pick a task and a strategy, then press **Next step** to go through one decision at
+a time or **Run to end** to let it continue by itself. It works without internet.
+
 ## The implementations
 
 | Version | Where | Status |
@@ -28,4 +37,4 @@ Each run prints its decisions and writes a full log to `runs/`.
 | C. Agentic AI: reads each score, then decides the next run | `agentic_ai/agentic_app.py` | Not built yet |
 | Baseline: random search | `framework/strategy.py` | Working |
 
-Libraries: NumPy, pandas, scikit-learn. Data credits are in [data/README.md](data/README.md).
+Libraries: NumPy, pandas, scikit-learn, FastAPI, HTMX. Data credits are in [data/README.md](data/README.md).
