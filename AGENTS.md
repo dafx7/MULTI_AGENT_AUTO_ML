@@ -90,3 +90,17 @@ short search we found no reusable tabular AutoML framework that combines them. D
 1. Version B with two prompts, then version C, both behind one small LLM client.
 2. The feedback audit: change what `history` shows the agent, not the agent itself.
 3. Harder tasks, repeated runs (about 5 per LLM version), and the comparison table.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues on `dafx7/MULTI_AGENT_AUTO_ML`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
